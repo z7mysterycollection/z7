@@ -36,7 +36,7 @@ jobs:
 
       - name: Prepare Website
         run: |
-          echo "Checking repository files..."
+          echo "Checking website files..."
           pwd
           ls -la
 
@@ -48,8 +48,6 @@ jobs:
             echo "ERROR: Website index file not found!"
             exit 1
           fi
-
-          echo "Using website file: $INDEX_FILE"
 
           mkdir -p www
           cp "$INDEX_FILE" www/index.html
@@ -86,6 +84,7 @@ jobs:
           import os
 
           base = "android/app/src/main/res"
+
           sizes = {
               "mdpi": 48,
               "hdpi": 72,
@@ -102,18 +101,20 @@ jobs:
 
           def draw_logo(size, background=True):
               img = Image.new(
-                  "RGBA", (size, size),
+                  "RGBA",
+                  (size, size),
                   (0, 0, 0, 255) if background else (0, 0, 0, 0)
               )
-              d = ImageDraw.Draw(img)
 
+              d = ImageDraw.Draw(img)
               f = font(int(size * 0.39))
               text = "Z7"
               box = d.textbbox((0, 0), text, font=f)
+
               x = (size - (box[2] - box[0])) / 2
               y = size * 0.24 - box[1]
-              d.text((x, y), text, font=f, fill="white")
 
+              d.text((x, y), text, font=f, fill="white")
               return img
 
           for density, size in sizes.items():
@@ -158,16 +159,31 @@ jobs:
           import xml.etree.ElementTree as ET
 
           path = "android/app/src/main/AndroidManifest.xml"
+
+          android_uri = "http://schemas.android.com/apk/res/android"
+
+          ET.register_namespace("android", android_uri)
+
           tree = ET.parse(path)
           root = tree.getroot()
 
-          ns = "{http://schemas.android.com/apk/res/android}"
+          ns = "{" + android_uri + "}"
+
           app = root.find("application")
+
+          if app is None:
+              raise Exception("Application tag not found!")
 
           app.set(ns + "icon", "@mipmap/ic_launcher")
           app.set(ns + "roundIcon", "@mipmap/ic_launcher_round")
 
-          tree.write(path, encoding="utf-8", xml_declaration=True)
+          tree.write(
+              path,
+              encoding="utf-8",
+              xml_declaration=True
+          )
+
+          print("Android manifest configured successfully!")
           PY
 
       - name: Sync Capacitor
