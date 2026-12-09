@@ -1,5 +1,5 @@
 
-name: Build Z7 Android APK
+name: Build Z7 Android App
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -26,31 +26,51 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Prepare App
+      - name: Prepare Android App
         run: |
           npm init -y
-          npm install @capacitor/core@7 @capacitor/android@7
+
+          npm install @capacitor/core@7
+          npm install @capacitor/android@7
+          npm install @capacitor/status-bar@7
+          npm install @capacitor/splash-screen@7
           npm install --save-dev @capacitor/cli@7
+
           mkdir -p www
           cp index.html www/index.html
+
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.z7mysterycollection.app",
             "appName": "Z7 Mystery Collection",
-            "webDir": "www"
+            "webDir": "www",
+            "plugins": {
+              "StatusBar": {
+                "overlaysWebView": false,
+                "style": "DARK",
+                "backgroundColor": "#FFFFFF"
+              },
+              "SplashScreen": {
+                "launchShowDuration": 1500,
+                "backgroundColor": "#FFFFFF",
+                "showSpinner": false
+              }
+            }
           }
           EOF
+
           npx cap add android
           npx cap sync android
 
-      - name: Build APK
+      - name: Build Android APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK
+      - name: Upload Z7 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Z7-Mystery-Collection-APK
+          name: Z7-Mystery-Collection-V2
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
