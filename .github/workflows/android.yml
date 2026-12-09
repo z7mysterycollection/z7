@@ -1,3 +1,4 @@
+
 name: Z7 Mystery Collection V3
 
 on:
@@ -13,7 +14,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Baaki existing steps yahan rahenge
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core@7
+          npm install @capacitor/android@7
+          npm install @capacitor/status-bar@7
+          npm install @capacitor/splash-screen@7
+          npm install --save-dev @capacitor/cli@7
 
       - name: Prepare Website
         run: |
@@ -26,12 +45,144 @@ jobs:
           elif [ -f "index-premium.html" ]; then
             INDEX_FILE="index-premium.html"
           else
-            echo "ERROR: index.html not found"
+            echo "ERROR: Website index file not found!"
             exit 1
           fi
+
+          echo "Using website file: $INDEX_FILE"
 
           mkdir -p www
           cp "$INDEX_FILE" www/index.html
 
-          # Yahan purana capacitor.config.json
-          # aur npx cap add android wala code rakho
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.z7mysterycollection.app",
+            "appName": "Z7 Mystery Collection",
+            "webDir": "www",
+            "plugins": {
+              "StatusBar": {
+                "overlaysWebView": false,
+                "style": "LIGHT",
+                "backgroundColor": "#000000"
+              },
+              "SplashScreen": {
+                "launchShowDuration": 1800,
+                "backgroundColor": "#000000",
+                "showSpinner": false,
+                "androidScaleType": "CENTER_INSIDE"
+              }
+            }
+          }
+          EOF
+
+          npx cap add android
+
+      - name: Generate Z7 Android Icons
+        run: |
+          pip install pillow
+
+          python - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          import os
+
+          base = "android/app/src/main/res"
+          sizes = {
+              "mdpi": 48,
+              "hdpi": 72,
+              "xhdpi": 96,
+              "xxhdpi": 144,
+              "xxxhdpi": 192
+          }
+
+          def font(size):
+              return ImageFont.truetype(
+                  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                  size
+              )
+
+          def draw_logo(size, background=True):
+              img = Image.new(
+                  "RGBA", (size, size),
+                  (0, 0, 0, 255) if background else (0, 0, 0, 0)
+              )
+              d = ImageDraw.Draw(img)
+
+              f = font(int(size * 0.39))
+              text = "Z7"
+              box = d.textbbox((0, 0), text, font=f)
+              x = (size - (box[2] - box[0])) / 2
+              y = size * 0.24 - box[1]
+              d.text((x, y), text, font=f, fill="white")
+
+              return img
+
+          for density, size in sizes.items():
+              folder = f"{base}/mipmap-{density}"
+              os.makedirs(folder, exist_ok=True)
+
+              icon = draw_logo(size)
+              icon.save(f"{folder}/ic_launcher.png")
+              icon.save(f"{folder}/ic_launcher_round.png")
+
+          foreground = f"{base}/drawable-nodpi"
+          os.makedirs(foreground, exist_ok=True)
+
+          draw_logo(432, False).save(
+              f"{foreground}/ic_launcher_foreground.png"
+          )
+
+          adaptive = f"{base}/mipmap-anydpi-v26"
+          os.makedirs(adaptive, exist_ok=True)
+
+          for name in ["ic_launcher", "ic_launcher_round"]:
+              with open(f"{adaptive}/{name}.xml", "w") as f:
+                  f.write("""<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/z7_icon_background"/>
+              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>""")
+
+          values = f"{base}/values"
+          os.makedirs(values, exist_ok=True)
+
+          with open(f"{values}/z7_colors.xml", "w") as f:
+              f.write("""<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="z7_icon_background">#000000</color>
+          </resources>""")
+          PY
+
+      - name: Configure Android
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          path = "android/app/src/main/AndroidManifest.xml"
+          tree = ET.parse(path)
+          root = tree.getroot()
+
+          ns = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+
+          app.set(ns + "icon", "@mipmap/ic_launcher")
+          app.set(ns + "roundIcon", "@mipmap/ic_launcher_round")
+
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          PY
+
+      - name: Sync Capacitor
+        run: |
+          npx cap sync android
+
+      - name: Build Z7 APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Z7 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Z7-Mystery-Collection-V3
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
