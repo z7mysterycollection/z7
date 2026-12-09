@@ -1,3 +1,19 @@
+name: Z7 Mystery Collection V3
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Baaki existing steps yahan rahenge
 
       - name: Prepare Website
         run: |
@@ -5,48 +21,17 @@
           pwd
           ls -la
 
-          INDEX_FILE=""
-
           if [ -f "index.html" ]; then
             INDEX_FILE="index.html"
           elif [ -f "index-premium.html" ]; then
             INDEX_FILE="index-premium.html"
           else
-            INDEX_FILE=$(find . -maxdepth 3 \
-              -type f -name "index.html" \
-              -not -path "./.git/*" \
-              -not -path "./node_modules/*" \
-              | head -n 1)
-          fi
-
-          if [ -z "$INDEX_FILE" ]; then
-            echo "ERROR: Website index file not found!"
+            echo "ERROR: index.html not found"
             exit 1
           fi
 
-          echo "Using website file: $INDEX_FILE"
           mkdir -p www
           cp "$INDEX_FILE" www/index.html
 
-          cat > capacitor.config.json <<'EOF'
-          {
-            "appId": "com.z7mysterycollection.app",
-            "appName": "Z7 Mystery Collection",
-            "webDir": "www",
-            "plugins": {
-              "StatusBar": {
-                "overlaysWebView": false,
-                "style": "LIGHT",
-                "backgroundColor": "#000000"
-              },
-              "SplashScreen": {
-                "launchShowDuration": 1800,
-                "backgroundColor": "#000000",
-                "showSpinner": false,
-                "androidScaleType": "CENTER_INSIDE"
-              }
-            }
-          }
-          EOF
-
-          npx cap add android
+          # Yahan purana capacitor.config.json
+          # aur npx cap add android wala code rakho
