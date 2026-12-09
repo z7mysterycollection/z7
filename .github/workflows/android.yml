@@ -1,5 +1,5 @@
 
-name: Build Z7 Android App
+name: Build Z7 Mystery Collection
 
 on:
   workflow_dispatch:
@@ -26,16 +26,17 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Prepare Android App
+      - name: Install Capacitor
         run: |
           npm init -y
-
           npm install @capacitor/core@7
           npm install @capacitor/android@7
           npm install @capacitor/status-bar@7
           npm install @capacitor/splash-screen@7
           npm install --save-dev @capacitor/cli@7
 
+      - name: Prepare Website
+        run: |
           mkdir -p www
           cp index.html www/index.html
 
@@ -47,12 +48,12 @@ jobs:
             "plugins": {
               "StatusBar": {
                 "overlaysWebView": false,
-                "style": "DARK",
-                "backgroundColor": "#FFFFFF"
+                "style": "LIGHT",
+                "backgroundColor": "#000000"
               },
               "SplashScreen": {
-                "launchShowDuration": 1500,
-                "backgroundColor": "#FFFFFF",
+                "launchShowDuration": 1800,
+                "backgroundColor": "#000000",
                 "showSpinner": false
               }
             }
@@ -60,17 +61,47 @@ jobs:
           EOF
 
           npx cap add android
+
+      - name: Create Z7 Logo
+        run: |
+          mkdir -p assets
+          cat > assets/z7.svg <<'EOF'
+          <svg xmlns="http://www.w3.org/2000/svg"
+               width="512" height="512" viewBox="0 0 512 512">
+            <rect width="512" height="512" fill="#000000"/>
+            <text x="256" y="285"
+                  text-anchor="middle"
+                  font-family="Arial, sans-serif"
+                  font-size="190"
+                  font-weight="bold"
+                  fill="#FFFFFF">Z7</text>
+            <text x="256" y="350"
+                  text-anchor="middle"
+                  font-family="Arial, sans-serif"
+                  font-size="25"
+                  letter-spacing="5"
+                  fill="#FFFFFF">MYSTERY COLLECTION</text>
+          </svg>
+          EOF
+
+      - name: Sync Android
+        run: |
           npx cap sync android
 
-      - name: Build Android APK
+      - name: Set Black Android Theme
+        run: |
+          sed -i 's/#ffffff/#000000/g' android/app/src/main/res/values/styles.xml || true
+          sed -i 's/#FFFFFF/#000000/g' android/app/src/main/res/values/styles.xml || true
+
+      - name: Build APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload Z7 APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Z7-Mystery-Collection-V2
+          name: Z7-Mystery-Collection-V3
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
